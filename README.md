@@ -49,5 +49,8 @@ video — they are not in the page or the API response). Under the countdown the
   they'll be asked to link a new app on next sign-in.
 - The admin account is password-only (as requested). Change its password under Authentication → Users
   → `admin@birthly.app`.
-- Hosting: any static host works, but it needs an SPA fallback so `/<custom-path>` serves `index.html`
-  (`public/_redirects` covers Netlify/Cloudflare; on Vercel add a rewrite to `/index.html`).
+- Hosting: any static host works, but it needs an SPA fallback so `/<custom-path>` serves `index.html`.
+  `vercel.json` covers Vercel and `public/_redirects` covers Netlify/Cloudflare.
+- Vercel: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under Project → Settings →
+  Environment Variables (`.env` isn't uploaded), then redeploy. Also add your Vercel URL under Supabase →
+  Authentication → URL Configuration (Site URL / Redirect URLs) if email confirmation is on.
