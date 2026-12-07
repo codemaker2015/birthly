@@ -9,11 +9,11 @@ export default function Home() {
         <h1 className="brand-title">Birthly</h1>
         <p className="msg-text">Beautiful, themed birthday surprises with a countdown, a memory chest and a video reveal.</p>
         <div className="home-actions">
-          <Link to="/demo" className="btn btn-primary">
-            ✨ See a demo
+          <Link to="/signup" className="btn btn-primary">
+            ✨ Create your own
           </Link>
-          <Link to="/admin" className="btn btn-ghost">
-            Admin
+          <Link to="/login" className="btn btn-ghost">
+            Sign in
           </Link>
         </div>
       </main>

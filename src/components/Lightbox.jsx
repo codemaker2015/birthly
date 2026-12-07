@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 export default function Lightbox({ images, index, onClose, onChange }) {
+  const startX = useRef(null);
   useEffect(() => {
     const h = (e) => {
       if (e.key === 'Escape') onClose();
@@ -12,7 +13,19 @@ export default function Lightbox({ images, index, onClose, onChange }) {
   }, [index, images.length, onClose, onChange]);
 
   return (
-    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true">
+    <div
+      className="lightbox"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      onTouchStart={(e) => (startX.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        if (startX.current === null) return;
+        const dx = e.changedTouches[0].clientX - startX.current;
+        startX.current = null;
+        if (Math.abs(dx) > 50) onChange((index + (dx < 0 ? 1 : -1) + images.length) % images.length); // swipe
+      }}
+    >
       <button className="lb-btn lb-close" onClick={onClose} aria-label="Close">
         ✕
       </button>

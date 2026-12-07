@@ -25,29 +25,55 @@ function Message({ emoji, title, children }) {
   );
 }
 
-export default function Experience({ demoProject }) {
+const skewOf = (d) => (d?.server_now ? new Date(d.server_now).getTime() - Date.now() : 0);
+
+export default function Experience() {
   const { slug } = useParams();
-  const [state, setState] = useState(demoProject ? { status: 'ready', project: demoProject } : { status: 'loading' });
+  const [state, setState] = useState({ status: 'loading' });
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const fetchProject = useCallback(() => supabase.rpc('get_project', { p_slug: slug }), [slug]);
 
   useEffect(() => {
-    if (demoProject) return;
     let cancel = false;
     setState({ status: 'loading' });
-    supabase
-      .from('projects')
-      .select('*')
-      .eq('slug', slug)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancel) return;
-        if (error) setState({ status: 'error', message: error.message });
-        else if (!data) setState({ status: 'missing' });
-        else setState({ status: 'ready', project: data });
-      });
+    fetchProject().then(({ data, error }) => {
+      if (cancel) return;
+      if (error) setState({ status: 'error', message: error.message });
+      else if (!data) setState({ status: 'missing' });
+      else setState({ status: 'ready', project: data, skew: skewOf(data) });
+    });
     return () => {
       cancel = true;
     };
-  }, [slug, demoProject]);
+  }, [slug, fetchProject]);
+
+  // The countdown hit zero on this device: ask the server for the real content (retry if our clock is a bit ahead).
+  const timeUp = useCallback(async () => {
+    for (let i = 0; i < 40 && alive.current; i++) {
+      const { data } = await fetchProject();
+      if (data && !data.locked) return setState((s) => ({ ...s, project: data }));
+      await wait(1500);
+    }
+  }, [fetchProject]);
+
+  // Early-access password. Resolves true when it was right.
+  const unlock = useCallback(
+    async (password) => {
+      const { data, error } = await supabase.rpc('unlock_project', { p_slug: slug, p_password: password });
+      if (error) throw error;
+      if (!data) return false;
+      setState((s) => ({ ...s, project: data }));
+      return true;
+    },
+    [slug]
+  );
 
   useEffect(() => {
     if (state.status === 'ready') document.title = `${state.project.name}'s Birthday · Birthly`;
@@ -76,21 +102,64 @@ export default function Experience({ demoProject }) {
         {state.message}
       </Message>
     );
-  return <Show project={state.project} />;
+  return <Show project={state.project} skew={state.skew} onTimeUp={timeUp} onUnlock={unlock} />;
 }
 
-function Show({ project }) {
+function EarlyAccess({ onUnlock }) {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(0);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!pw) return;
+    setBusy(true);
+    setError('');
+    try {
+      const ok = await onUnlock(pw);
+      if (!ok) {
+        setError("That password isn't right. Please try again.");
+        setShake((n) => n + 1);
+        setPw('');
+      }
+    } catch (err) {
+      setError(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open)
+    return (
+      <button type="button" className="early-link" onClick={() => setOpen(true)}>
+        🔑 Have an early access password?
+      </button>
+    );
+  return (
+    <form className="early-form" onSubmit={submit}>
+      <div className="early-row" key={shake} data-shake={shake > 0}>
+        <input type="password" autoFocus autoComplete="off" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Early access password" />
+        <button className="btn btn-primary btn-sm" disabled={busy || !pw}>
+          {busy ? 'Checking…' : 'Unlock'}
+        </button>
+      </div>
+      {error && <p className="early-error">{error}</p>}
+    </form>
+  );
+}
+
+function Show({ project, skew, onTimeUp, onUnlock }) {
   const target = useMemo(() => new Date(project.birthday_at).getTime(), [project.birthday_at]);
-  const [released, setReleased] = useState(() => Date.now() >= target);
   const [burst, setBurst] = useState(0);
+  const [timeIsUp, setTimeIsUp] = useState(false);
   const fire = useCallback(() => setBurst((b) => b + 1), []);
 
   return (
     <ThemeFrame theme={project.theme}>
       <Confetti burst={burst} />
-      {released ? (
-        <WishFlow project={project} onBurst={fire} />
-      ) : (
+      {project.locked ? (
         <main className={`center-screen ts-${project.text_style}`}>
           <div className="gift">🎁</div>
           <p className="cd-eyebrow">A little surprise for</p>
@@ -100,13 +169,17 @@ function Show({ project }) {
           <p className="cd-eyebrow">is ready to be unwrapped in</p>
           <Countdown
             target={target}
+            skew={skew}
             onComplete={() => {
-              setReleased(true);
-              fire();
+              setTimeIsUp(true);
+              onTimeUp();
             }}
           />
-          <p className="cd-date">{formatDateTime(project.birthday_at, project.timezone)}</p>
+          <p className="cd-date">{timeIsUp ? '✨ Unwrapping your surprise…' : formatDateTime(project.birthday_at, project.timezone)}</p>
+          {project.has_early_password && <EarlyAccess onUnlock={onUnlock} />}
         </main>
+      ) : (
+        <WishFlow project={project} onBurst={fire} />
       )}
     </ThemeFrame>
   );

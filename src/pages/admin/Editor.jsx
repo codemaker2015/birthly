@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { supabase } from '../../utils/supabase';
 import { extFor, pool, removeByUrls, resizeImage, uploadFile } from '../../utils/storage';
 import { browserTimeZone, formatDateTime, slugify, timeZoneOptions, utcToZonedInput, validateSlug, zonedToUtc } from '../../utils/helpers';
 import { DEFAULT_TEXT_STYLE, DEFAULT_THEME, TEXT_STYLES, THEMES } from '../../utils/themes';
+import { useAuth } from '../../context/AuthContext';
 import ThemeFrame from '../../components/ThemeFrame';
 import WishCard from '../../components/WishCard';
 
 const MAX_COLLAGE = 16;
+const setEarlyPassword = async (projectId, password) => {
+  const { error } = await supabase.rpc('set_early_password', { p_project: projectId, p_password: password });
+  if (error) throw error;
+};
 const ZONES = timeZoneOptions();
 const MAX_VIDEO_MB = 50;
 let keySeed = 0;
@@ -17,6 +22,8 @@ export default function Editor() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const nav = useNavigate();
+  const { base } = useOutletContext();
+  const { user, isAdmin } = useAuth();
   const projectId = useRef(id || crypto.randomUUID());
 
   const [loaded, setLoaded] = useState(!isEdit);
@@ -40,6 +47,9 @@ export default function Editor() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [replay, setReplay] = useState(0);
+  const [hasEarly, setHasEarly] = useState(false); // a password is already stored on the server
+  const [earlyPw, setEarlyPw] = useState('');
+  const [removeEarly, setRemoveEarly] = useState(false);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -56,6 +66,10 @@ export default function Editor() {
           setError(error?.message || 'Project not found');
           return;
         }
+        if (!isAdmin && data.owner_id !== user.id) {
+          setError('You can only edit your own surprises.');
+          return;
+        }
         setInitial(data);
         setForm({
           slug: data.slug,
@@ -70,9 +84,10 @@ export default function Editor() {
         setPhoto(data.photo_url ? { url: data.photo_url } : null);
         setCollage((data.collage_urls || []).map((url) => ({ key: nextKey(), url })));
         setVideo(data.video_url ? { url: data.video_url } : null);
+        setHasEarly(Boolean(data.has_early_password));
         setLoaded(true);
       });
-  }, [id, isEdit]);
+  }, [id, isEdit, isAdmin, user.id]);
 
   // slug availability (debounced)
   const slugError = form.slug ? validateSlug(form.slug) : null;
@@ -80,8 +95,8 @@ export default function Editor() {
     if (!form.slug || slugError) return setSlugState('idle');
     setSlugState('checking');
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('projects').select('id').eq('slug', form.slug).neq('id', projectId.current).maybeSingle();
-      setSlugState(data ? 'taken' : 'ok');
+      const { data, error } = await supabase.rpc('slug_available', { p_slug: form.slug, p_exclude: projectId.current });
+      setSlugState(error ? 'idle' : data ? 'ok' : 'taken');
     }, 350);
     return () => clearTimeout(t);
   }, [form.slug, slugError]);
@@ -144,18 +159,20 @@ export default function Editor() {
     if (slugState === 'taken') return setError('That URL path is already used by another project.');
     if (!form.name.trim()) return setError('Please enter a name.');
     if (!form.birthday_at) return setError('Please pick the birthday date and time.');
+    if (earlyPw && earlyPw.trim().length < 4) return setError('The early-access password must be at least 4 characters.');
 
     setSaving(true);
     const uploaded = [];
     try {
       const pid = projectId.current;
       const stamp = Date.now();
+      const dir = `${user.id}/${pid}`; // storage rule: first folder must be the signed-in user's id
 
       let photoUrl = photo?.url || null;
       if (photo?.file) {
         setStatus('Uploading photo…');
         const blob = await resizeImage(photo.file, 1600);
-        photoUrl = await uploadFile(`${pid}/photo-${stamp}.${extFor(blob)}`, blob);
+        photoUrl = await uploadFile(`${dir}/photo-${stamp}.${extFor(blob)}`, blob);
         uploaded.push(photoUrl);
       }
 
@@ -164,7 +181,7 @@ export default function Editor() {
       const collageUrls = await pool(collage, 3, async (c, i) => {
         if (!c.file) return c.url;
         const blob = await resizeImage(c.file, 1800);
-        const url = await uploadFile(`${pid}/collage/${stamp}-${i}.${extFor(blob)}`, blob);
+        const url = await uploadFile(`${dir}/collage/${stamp}-${i}.${extFor(blob)}`, blob);
         uploaded.push(url);
         setStatus(`Uploading collage images… ${++done}/${pending}`);
         return url;
@@ -173,7 +190,7 @@ export default function Editor() {
       let videoUrl = video?.url || null;
       if (video?.file) {
         setStatus('Uploading video… (this can take a minute)');
-        videoUrl = await uploadFile(`${pid}/video-${stamp}.${extFor(video.file)}`, video.file);
+        videoUrl = await uploadFile(`${dir}/video-${stamp}.${extFor(video.file)}`, video.file);
         uploaded.push(videoUrl);
       }
 
@@ -203,7 +220,15 @@ export default function Editor() {
         const old = [initial.photo_url, initial.video_url, ...(initial.collage_urls || [])].filter((u) => u && !keep.has(u));
         await removeByUrls(old).catch(() => {});
       }
-      nav('/admin', { state: { flash: `Saved! Your surprise is live at /${form.slug}` } });
+      // early-access password is stored hashed, via a server function (the project row exists by now)
+      let flash = `Saved! Your surprise is live at /${form.slug}`;
+      try {
+        if (removeEarly && !earlyPw.trim()) await setEarlyPassword(pid, '');
+        else if (earlyPw.trim()) await setEarlyPassword(pid, earlyPw.trim());
+      } catch (pwErr) {
+        flash = `Saved, but the early-access password could not be set: ${pwErr.message}`;
+      }
+      nav(base, { state: { flash } });
     } catch (err) {
       await removeByUrls(uploaded).catch(() => {});
       setError(err.code === '23505' ? 'That URL path is already taken.' : err.message || 'Something went wrong while saving.');
@@ -235,7 +260,7 @@ export default function Editor() {
     <form className="editor" onSubmit={save}>
       <div className="page-head">
         <h1>{isEdit ? `Edit · ${initial?.name || ''}` : 'New surprise'}</h1>
-        <Link to="/admin" className="btn btn-ghost btn-sm">
+        <Link to={base} className="btn btn-ghost btn-sm">
           ← Back
         </Link>
       </div>
@@ -418,6 +443,46 @@ export default function Editor() {
               </label>
             )}
           </section>
+
+          <section className="card">
+            <h2>
+              6 · Early access <small>optional</small>
+            </h2>
+            <p className="muted small">
+              Until the countdown ends, visitors see only the countdown. Anyone who enters this password under the countdown (“Have an early access password?”) can open the surprise straight away.
+            </p>
+            {hasEarly && !removeEarly && !earlyPw && (
+              <p className="early-set">
+                🔑 A password is set. Type a new one below to change it, or{' '}
+                <button type="button" className="linklike" onClick={() => setRemoveEarly(true)}>
+                  remove it
+                </button>
+                .
+              </p>
+            )}
+            {removeEarly && !earlyPw && (
+              <p className="early-set warn">
+                The password will be removed when you save.{' '}
+                <button type="button" className="linklike" onClick={() => setRemoveEarly(false)}>
+                  Undo
+                </button>
+              </p>
+            )}
+            <label className="field">
+              <span>{hasEarly ? 'New password' : 'Password'}</span>
+              <input
+                value={earlyPw}
+                onChange={(e) => {
+                  setEarlyPw(e.target.value);
+                  if (e.target.value) setRemoveEarly(false);
+                }}
+                placeholder={hasEarly ? 'Leave blank to keep the current one' : 'e.g. sunshine2026'}
+                autoComplete="off"
+                maxLength={64}
+              />
+              <small className="muted">Stored encrypted — you won’t be able to read it back, so note it down to share.</small>
+            </label>
+          </section>
         </div>
 
         <aside className="editor-side">
@@ -435,16 +500,25 @@ export default function Editor() {
             </ThemeFrame>
           </div>
 
-          {error && <p className="form-error">{error}</p>}
-          <button className="btn btn-primary btn-block btn-lg" disabled={saving}>
-            {saving ? status || 'Saving…' : isEdit ? 'Save changes' : 'Create surprise'}
-          </button>
+          <div className="save-desktop">
+            {error && <p className="form-error">{error}</p>}
+            <button className="btn btn-primary btn-block btn-lg" disabled={saving}>
+              {saving ? status || 'Saving…' : isEdit ? 'Save changes' : 'Create surprise'}
+            </button>
+          </div>
           {isEdit && (
             <a href={`/${form.slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-block">
               Open public page ↗
             </a>
           )}
         </aside>
+      </div>
+
+      <div className="save-bar">
+        {error && <p className="form-error">{error}</p>}
+        <button className="btn btn-primary btn-block btn-lg" disabled={saving}>
+          {saving ? status || 'Saving…' : isEdit ? 'Save changes' : 'Create surprise'}
+        </button>
       </div>
     </form>
   );

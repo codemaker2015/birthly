@@ -1,0 +1,105 @@
+/* ───────── mobile & touch ───────── */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,summary{-webkit-tap-highlight-color:transparent}
+.hide-sm{display:inline}
+.save-bar{display:none}
+
+/* real viewport height on phones (address bar collapses) — falls back to vh */
+.theme-frame{min-height:100vh;min-height:100dvh}
+.theme-frame.contained{min-height:0}
+.center-screen,.hero,.admin,.admin-login{min-height:100vh;min-height:100dvh}
+.center-screen,.admin-login{padding-top:max(2rem,env(safe-area-inset-top));padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+.wish-name,.cd-name,.wish-title,.stage-title{overflow-wrap:anywhere}
+
+/* touch devices: no hover, so controls must always be visible and big enough */
+@media (pointer:coarse),(max-width:640px){
+  .btn{min-height:44px}
+  .btn-sm{min-height:42px;padding:.5rem 1rem}
+  .thumb-ctl{opacity:1}
+  .thumb-ctl button{width:34px;height:34px;font-size:.8rem}
+  .linklike{padding:.5rem .25rem}
+  .tile-inner{cursor:pointer}
+  .auth-tabs button{min-height:44px}
+  .early-link{min-height:44px}
+  .scroll-hint{min-height:44px;padding:.4rem 1rem}
+  .lb-btn{width:52px;height:52px}
+}
+
+/* tablets & phones: editor becomes one column with a sticky save bar */
+@media (max-width:960px){
+  .editor-side{position:static}
+  .save-desktop{display:none}
+  .save-bar{display:block;position:sticky;bottom:0;z-index:15;margin:.4rem -.85rem 0;padding:1.4rem .85rem calc(.7rem + env(safe-area-inset-bottom));background:linear-gradient(rgba(250,246,234,0),#faf6ea 32%)}
+  .save-bar .form-error{margin:0 0 .5rem}
+}
+
+@media (max-width:640px){
+  /* forms: 16px stops iOS zooming into focused fields */
+  .field input,.field textarea,.field select,.search,.early-row input,.code-input,.slug-input input{font-size:16px}
+  .field input,.field select,.slug-input input{min-height:46px}
+  .slug-input em{font-size:.8rem}
+
+  /* admin chrome */
+  .admin-bar{padding:.55rem max(.8rem,env(safe-area-inset-left)) .55rem max(.8rem,env(safe-area-inset-right));gap:.5rem}
+  .admin-brand{font-size:1.1rem;gap:.35rem}
+  .admin-brand small{font-size:.6rem;padding:.12rem .4rem}
+  .admin-bar nav{gap:.4rem}
+  .admin-bar .btn{white-space:nowrap}
+  .hide-sm{display:none}
+  .admin-main{padding:1rem .85rem 3rem}
+  .page-head h1{font-size:1.5rem}
+  .search{width:100%}
+
+  /* cards */
+  .card{padding:1rem 1rem .3rem;border-radius:16px}
+  .project-grid{grid-template-columns:minmax(0,1fr)}
+  .project-card{padding:.85rem;gap:.8rem}
+  .pc-thumb{flex-basis:64px;height:64px;font-size:1.5rem}
+  .pc-actions .btn{flex:1 1 auto}
+  .thumb-grid{grid-template-columns:repeat(3,1fr);gap:.5rem}
+  .theme-grid{grid-template-columns:repeat(2,1fr)}
+  .style-grid{grid-template-columns:1fr 1fr}
+  .login-card{padding:1.5rem 1.2rem;border-radius:20px}
+  .qr-box img{width:min(200px,60vw);height:min(200px,60vw)}
+
+  /* visitor pages */
+  .stage{padding:3rem .8rem 2rem}
+  .wish{padding:1.8rem 1.1rem 2rem;border-radius:26px}
+  .hero{padding:1.2rem .8rem}
+  .tile-inner{padding:5px}
+  .video-frame{padding:6px;border-radius:18px;margin-top:1.6rem}
+  .video-frame video{border-radius:12px}
+  .chest{margin-top:1.6rem}
+  .early-form{width:100%}
+  .cd-date{padding:0 .5rem}
+
+  /* lightbox: arrows below the photo, swipe also works */
+  .lightbox img{max-width:94vw;max-height:70dvh}
+  .lb-prev,.lb-next{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .lb-prev{left:18%}.lb-next{right:18%}
+  .lb-count{bottom:calc(30px + env(safe-area-inset-bottom))}
+  .lb-close{top:calc(14px + env(safe-area-inset-top));right:14px}
+}
+
+/* very small phones (≤ 400px): keep the four countdown cards on one row */
+@media (max-width:400px){
+  .admin-brand small{display:none}
+  .admin-bar .btn-sm{padding-left:.75rem;padding-right:.75rem}
+  .countdown{gap:.45rem}
+  .cd-card{width:clamp(60px,19vw,112px);height:clamp(76px,23vw,132px);border-radius:16px}
+  .cd-num{font-size:clamp(1.7rem,8vw,3.6rem)}
+  .cd-label{font-size:.62rem;letter-spacing:.08em}
+  .wish-title{letter-spacing:.14em}
+}
+
+/* short landscape phones */
+@media (max-height:480px) and (orientation:landscape){
+  .center-screen,.hero{min-height:auto;padding-top:1.5rem;padding-bottom:1.5rem}
+  .gift{font-size:2.6rem}
+}
+
+/* respect "reduce motion" */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .particles{display:none}
+}

@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-export default function Countdown({ target, onComplete }) {
-  const calc = () => Math.max(0, Math.ceil((target - Date.now()) / 1000));
+/** `skew` = serverTime - clientTime (ms), so the countdown follows the server clock, not the device clock. */
+export default function Countdown({ target, onComplete, skew = 0 }) {
+  const skewRef = useRef(skew);
+  skewRef.current = skew;
+  const calc = () => Math.max(0, Math.ceil((target - (Date.now() + skewRef.current)) / 1000));
   const [secs, setSecs] = useState(calc);
   const cb = useRef(onComplete);
   cb.current = onComplete;
@@ -11,7 +14,7 @@ export default function Countdown({ target, onComplete }) {
 
   useEffect(() => {
     const tick = () => {
-      const s = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      const s = calc();
       setSecs(s);
       if (s === 0 && !fired.current) {
         fired.current = true;

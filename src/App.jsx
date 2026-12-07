@@ -1,10 +1,11 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { isConfigured } from './utils/supabase';
 import Home from './pages/Home';
-import Demo from './pages/Demo';
 import Experience from './pages/Experience';
-import Login from './pages/admin/Login';
-import AdminLayout from './pages/admin/AdminLayout';
+import AuthPage from './pages/AuthPage';
+import MfaPage from './pages/MfaPage';
+import Guard from './pages/Guard';
+import Panel from './pages/Panel';
 import Dashboard from './pages/admin/Dashboard';
 import Editor from './pages/admin/Editor';
 import ThemeFrame from './components/ThemeFrame';
@@ -34,9 +35,30 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/demo" element={<Demo />} />
-      <Route path="/admin/login" element={<Login />} />
-      <Route path="/admin" element={<AdminLayout />}>
+      <Route path="/login" element={<AuthPage />} />
+      <Route path="/signup" element={<AuthPage initialTab="signup" />} />
+      <Route path="/mfa" element={<MfaPage />} />
+      <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+      <Route
+        path="/admin"
+        element={
+          <Guard role="admin">
+            <Panel base="/admin" />
+          </Guard>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="new" element={<Editor />} />
+        <Route path="edit/:id" element={<Editor />} />
+      </Route>
+      <Route
+        path="/account"
+        element={
+          <Guard role="user">
+            <Panel base="/account" />
+          </Guard>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="new" element={<Editor />} />
         <Route path="edit/:id" element={<Editor />} />

@@ -97,3 +97,26 @@
   .editor-side{position:static}
   .row2{grid-template-columns:1fr}
 }
+
+/* auth, 2FA */
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f6efd7;border-radius:12px;padding:4px;margin:.2rem 0 .4rem}
+.auth-tabs button{border:0;background:transparent;padding:.55rem;border-radius:9px;font-weight:600;cursor:pointer;color:#8a6212}
+.auth-tabs button.on{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.login-card .field{margin-bottom:0}
+.login-card .tight{margin:0;text-align:left}
+.login-card a.logo-mark{text-decoration:none}
+.qr-box{display:grid;place-items:center;min-height:200px;background:#fff;border:1px solid #eadfb8;border-radius:16px;padding:.6rem}
+.qr-box img{width:200px;height:200px}
+.secret{display:block;margin-top:.3rem;padding:.4rem .6rem;background:#fbf5df;border-radius:8px;font-size:.85rem;word-break:break-all;user-select:all}
+.code-input{width:100%;text-align:center;font-size:1.8rem;letter-spacing:.5em;padding:.6rem .4rem .6rem 1rem;border:1px solid #e0d3a6;border-radius:12px;background:#fffdf7;outline:none;font-variant-numeric:tabular-nums}
+.code-input:focus{border-color:#c9972b;box-shadow:0 0 0 3px rgba(201,151,43,.2)}
+.who{font-size:.85rem;color:#8a7d5c;align-self:center;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.count{font-family:'Inter';font-size:.8rem;font-weight:600;background:#f5e6b0;color:#8a6212;padding:.15rem .6rem;border-radius:99px;margin-left:.6rem;vertical-align:middle}
+.search{padding:.55rem .8rem;border:1px solid #e0d3a6;border-radius:10px;background:#fffdf7;min-width:min(280px,100%);outline:none}
+.owner{overflow-wrap:anywhere}
+@media(max-width:640px){.who{display:none}.page-head{flex-wrap:wrap;gap:.6rem}}
+
+/* early access */
+.early-set{background:#fbf5df;border:1px solid #eadfb8;border-radius:10px;padding:.6rem .8rem;font-size:.9rem;margin:0 0 1rem;color:#5b4a1b}
+.early-set.warn{background:#fff3f0;border-color:#f3c3c3;color:#a32323}
+.linklike{background:none;border:0;padding:0;color:#a9770f;font-weight:600;text-decoration:underline;cursor:pointer}

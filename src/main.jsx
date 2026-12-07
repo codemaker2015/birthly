@@ -6,6 +6,7 @@ import App from './App';
 import './styles/base.css';
 import './styles/experience.css';
 import './styles/admin.css';
+import './styles/responsive.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

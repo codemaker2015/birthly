@@ -1,4 +1,4 @@
-export const RESERVED_SLUGS = ['admin', 'demo', 'api', 'assets', 'login', 'static'];
+export const RESERVED_SLUGS = ['admin', 'api', 'assets', 'login', 'signup', 'account', 'mfa', 'static'];
 
 export function slugify(s) {
   return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
